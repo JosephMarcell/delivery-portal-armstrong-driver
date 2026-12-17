@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="60%" stop-color="#172554" />
+      <stop offset="100%" stop-color="#0b6cb8" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="4" />
+  <!-- Truck silhouette -->
+  <g fill="none" stroke="#ffffff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M84 172h212v144H84z" fill="rgba(255,255,255,0.12)" />
+    <path d="M296 208h82l48 52v56H296V208z" fill="rgba(56,189,248,0.22)" />
+    <circle cx="152" cy="336" r="34" fill="#0f172a" stroke="#34d399" stroke-width="22" />
+    <circle cx="364" cy="336" r="34" fill="#0f172a" stroke="#34d399" stroke-width="22" />
+    <path d="M108 124h104" stroke="#38bdf8" stroke-width="20" />
+    <path d="M142 124h0" stroke="#38bdf8" />
+  </g>
+</svg>
