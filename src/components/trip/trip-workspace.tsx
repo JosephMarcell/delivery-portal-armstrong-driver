@@ -40,7 +40,6 @@ import { HistorySyncTab } from './history-sync-tab';
 import { IssueReportSheet } from './sheets/issue-report-sheet';
 import { ItemDetailSheet } from './sheets/item-detail-sheet';
 import { PhotoLightbox } from './sheets/photo-lightbox';
-import { PicContactSheet } from './sheets/pic-contact-sheet';
 import { ReturnWarehouseSheet } from './sheets/return-warehouse-sheet';
 import { StopsListTab } from './stops-list-tab';
 import { TripConfirmationGate } from './trip-confirmation-gate';
@@ -103,7 +102,6 @@ export function TripWorkspace({ rawCode }: TripWorkspaceProps) {
   // Sheet states
   const [issueSheetStop, setIssueSheetStop] = useState<OrderTrackingTimeline | null>(null);
   const [itemSheetStop, setItemSheetStop] = useState<OrderTrackingTimeline | null>(null);
-  const [picSheetStop, setPicSheetStop] = useState<OrderTrackingTimeline | null>(null);
   const [returnSheetOpen, setReturnSheetOpen] = useState(false);
   const [lightboxState, setLightboxState] = useState<{
     url: string;
@@ -551,7 +549,6 @@ export function TripWorkspace({ rawCode }: TripWorkspaceProps) {
             onSubmitPod={handleSubmitPod}
             onOpenIssueSheet={(stop) => setIssueSheetStop(stop)}
             onOpenItems={(stop) => setItemSheetStop(stop)}
-            onOpenPic={(stop) => setPicSheetStop(stop)}
             onOpenReturnSheet={() => setReturnSheetOpen(true)}
             onPreviewPhoto={(url, caption) => setLightboxState({ url, caption })}
           />
@@ -593,11 +590,6 @@ export function TripWorkspace({ rawCode }: TripWorkspaceProps) {
       <ItemDetailSheet
         stop={itemSheetStop}
         onClose={() => setItemSheetStop(null)}
-      />
-
-      <PicContactSheet
-        stop={picSheetStop}
-        onClose={() => setPicSheetStop(null)}
       />
 
       <ReturnWarehouseSheet
