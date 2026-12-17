@@ -10,10 +10,8 @@ import {
   Flag,
   Loader2,
   MapPin,
-  Navigation,
   Package,
   PackageCheck,
-  Phone,
   Timer,
   Truck,
   UserCheck,
@@ -55,7 +53,6 @@ interface ActiveStopTabProps {
   ) => Promise<void>;
   onOpenIssueSheet: (stop: OrderTrackingTimeline) => void;
   onOpenItems: (stop: OrderTrackingTimeline) => void;
-  onOpenPic: (stop: OrderTrackingTimeline) => void;
   onOpenReturnSheet: () => void;
   onPreviewPhoto: (url: string, caption: string) => void;
 }
@@ -84,13 +81,6 @@ function useLiveUnloadingSeconds(startedAtIso: string | null, isRunning: boolean
   return Math.max(0, Math.floor((nowMs - startMs) / 1000));
 }
 
-function buildGoogleMapsUrl(stop: OrderTrackingTimeline): string {
-  const parts = [stop.customerName, stop.customerAddress].filter(Boolean);
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-    parts.join(', '),
-  )}`;
-}
-
 export function ActiveStopTab({
   trip,
   stops,
@@ -101,7 +91,6 @@ export function ActiveStopTab({
   onSubmitPod,
   onOpenIssueSheet,
   onOpenItems,
-  onOpenPic,
   onOpenReturnSheet,
   onPreviewPhoto,
 }: ActiveStopTabProps) {
@@ -252,14 +241,9 @@ export function ActiveStopTab({
       <section className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-700">
-                Stop #{selectedStop.stopSequence} • SLA Bongkar {slaLimitMinutes} mnt
-              </span>
-              <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700">
-                {selectedStop.deliveryNo}
-              </span>
-            </div>
+            <span className="block text-[10px] font-extrabold uppercase tracking-wider text-blue-700">
+              Stop #{selectedStop.stopSequence} • SLA Bongkar {slaLimitMinutes} mnt
+            </span>
             <h2 className="mt-1 text-sm font-extrabold text-slate-900">
               {selectedStop.customerName}
             </h2>
@@ -268,6 +252,12 @@ export function ActiveStopTab({
                 {selectedStop.customerAddress}
               </p>
             )}
+            <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500">
+              <span className="font-semibold">No. DO:</span>
+              <span className="rounded-md border border-slate-200/80 bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-700">
+                {selectedStop.deliveryNo}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -283,28 +273,11 @@ export function ActiveStopTab({
           </span>
         </div>
 
-        <div className="mt-2.5 grid grid-cols-3 gap-2">
-          <a
-            href={buildGoogleMapsUrl(selectedStop)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
-          >
-            <Navigation className="h-3.5 w-3.5 text-blue-600" />
-            <span>Maps</span>
-          </a>
-          <button
-            type="button"
-            onClick={() => onOpenPic(selectedStop)}
-            className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
-          >
-            <Phone className="h-3.5 w-3.5 text-emerald-600" />
-            <span>PIC</span>
-          </button>
+        <div className="mt-2.5">
           <button
             type="button"
             onClick={() => onOpenItems(selectedStop)}
-            className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+            className="flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
           >
             <Package className="h-3.5 w-3.5 text-indigo-600" />
             <span>Item ({selectedStop.items.length})</span>

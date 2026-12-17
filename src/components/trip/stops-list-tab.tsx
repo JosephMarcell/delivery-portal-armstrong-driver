@@ -181,21 +181,21 @@ export function StopsListTab({
               {stop.customerName}
             </h3>
 
-            {/* 3. Nomor DO */}
-            <div className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
+            {/* 3. Lokasi */}
+            {stop.customerAddress && (
+              <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-snug text-slate-600">
+                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <span>{stop.customerAddress}</span>
+              </p>
+            )}
+
+            {/* 4. Nomor DO */}
+            <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500">
               <span className="font-semibold">No. DO:</span>
               <span className="rounded-md border border-slate-200/80 bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-700">
                 {stop.deliveryNo}
               </span>
             </div>
-
-            {/* 4. Lokasi */}
-            {stop.customerAddress && (
-              <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-snug text-slate-600">
-                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
-                <span>{stop.customerAddress}</span>
-              </p>
-            )}
 
             {/* 5. ETA - Window Time - Muatan */}
             <div className="mt-2.5 grid grid-cols-3 gap-1.5 rounded-xl border border-slate-100 bg-slate-50 p-2 text-[11px]">
