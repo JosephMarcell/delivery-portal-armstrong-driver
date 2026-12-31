@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
-import { SwRegister } from '@/components/pwa/sw-register';
 import './globals.css';
 
 const inter = Inter({
@@ -14,7 +13,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: 'cover',
-  themeColor: '#eff6ff',
+  themeColor: '#f8fafc',
 };
 
 export const metadata: Metadata = {
@@ -44,7 +43,6 @@ export default function RootLayout({
   return (
     <html lang="id" className={inter.variable}>
       <body className="min-h-dvh bg-slate-200 font-sans text-slate-900 antialiased">
-        <SwRegister />
         <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-[#f4f6fa] shadow-sm sm:border-x sm:border-slate-300/80">
           {children}
         </div>

@@ -38,12 +38,16 @@ export function ReturnWarehouseSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/70 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="return-sheet-title"
+      onClick={onClose}
     >
-      <div className="w-full max-w-[480px] rounded-t-3xl bg-white p-4 pb-safe shadow-2xl">
+      <div
+        className="w-full max-w-[448px] rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
@@ -87,7 +91,7 @@ export function ReturnWarehouseSheet({
               maxLength={500}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Contoh: Dokumen SJ asli & palet kembali lengkap di pos security"
+              placeholder="Contoh: Surat Jalan sudah diserahkan ke admin gudang"
               className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
             />
           </div>

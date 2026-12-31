@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3001",
+    "dev": "next dev -p 7810",
     "build": "next build",
-    "start": "next start -p 3001",
+    "start": "next start -p 7810",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"src/**/__tests__/*.test.mjs\""

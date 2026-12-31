@@ -1,12 +1,13 @@
-import { formatDateTimeWib } from '@/lib/delivery-progress/format';
-
 export interface PodWatermarkMeta {
   shipmentNo: string;
   doNumber: string;
+  batchNo?: number | null;
   customerName: string;
+  driverName?: string | null;
   capturedAtIso: string;
   latitude: number | null;
   longitude: number | null;
+  locationLines?: string[];
 }
 
 export interface ProcessedPodPhoto {
@@ -18,7 +19,60 @@ export interface ProcessedPodPhoto {
 }
 
 const MAX_EDGE_PX = 1280;
-const JPEG_QUALITY = 0.78;
+const JPEG_QUALITY = 0.8;
+
+const INDONESIAN_MONTHS = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+function formatPodTimestampWib(iso: string): string {
+  const date = new Date(iso);
+  const effective = Number.isNaN(date.getTime()) ? new Date() : date;
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).formatToParts(effective);
+
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '00';
+  const monthIdx = Math.max(0, Math.min(11, Number(get('month')) - 1));
+  const monthName = INDONESIAN_MONTHS[monthIdx] ?? 'Januari';
+
+  return `${get('day')}-${monthName}-${get('year')} ${get('hour')}:${get('minute')}:${get('second')} WIB`;
+}
+
+function toDmsSingle(decimal: number, posDir: string, negDir: string): string {
+  const dir = decimal >= 0 ? posDir : negDir;
+  const abs = Math.abs(decimal);
+  const deg = Math.floor(abs);
+  const minFloat = (abs - deg) * 60;
+  const min = Math.floor(minFloat);
+  const sec = ((minFloat - min) * 60).toFixed(3);
+  return `${deg}°${min}'${sec}"${dir}`;
+}
+
+function formatGpsDms(lat: number | null, lng: number | null): string {
+  if (lat === null || lng === null) {
+    return 'GPS TIDAK TERSEDIA';
+  }
+  return `${toDmsSingle(lat, 'N', 'S')} ${toDmsSingle(lng, 'E', 'W')}`;
+}
 
 async function loadImageSource(file: File): Promise<{
   source: CanvasImageSource;
@@ -78,35 +132,65 @@ export async function processPodPhoto(
 
     ctx.drawImage(loaded.source, 0, 0, width, height);
 
-    // Draw watermark bar at bottom
-    const fontSize = Math.max(13, Math.round(width * 0.022));
-    const lineHeight = Math.round(fontSize * 1.4);
-    const padX = Math.max(14, Math.round(width * 0.024));
-    const padY = Math.max(10, Math.round(fontSize * 0.7));
-    const barHeight = padY * 2 + lineHeight * 2;
+    const timeLine = formatPodTimestampWib(meta.capturedAtIso);
+    const addressLines = (meta.locationLines ?? [])
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .slice(0, 3);
+    const gpsLine = formatGpsDms(meta.latitude, meta.longitude);
 
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-    ctx.fillRect(0, height - barHeight, width, barHeight);
+    const batchTag = meta.batchNo ? ` (B#${meta.batchNo})` : '';
+    const driverTag = meta.driverName?.trim()
+      ? `[${meta.driverName.trim().toUpperCase()}]`
+      : '';
+    const footerIdLine = [
+      `${meta.doNumber}${batchTag}`,
+      meta.shipmentNo,
+      driverTag || meta.customerName.toUpperCase(),
+    ]
+      .filter(Boolean)
+      .join('   ');
 
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(0, height - barHeight, width, Math.max(2, Math.round(fontSize * 0.16)));
+    const textLines = [timeLine, ...addressLines, gpsLine];
 
-    const timeLabel = formatDateTimeWib(meta.capturedAtIso);
-    const gpsLabel =
-      meta.latitude !== null && meta.longitude !== null
-        ? `GPS: ${meta.latitude.toFixed(5)}, ${meta.longitude.toFixed(5)}`
-        : 'GPS: Tidak tersedia';
+    const fontSize = Math.max(14, Math.round(width * 0.024));
+    const lineHeight = Math.round(fontSize * 1.38);
+    const padX = Math.max(16, Math.round(width * 0.028));
+    const padBottom = Math.max(16, Math.round(height * 0.026));
+    const footerGap = Math.round(lineHeight * 0.45);
+    const totalTextHeight =
+      textLines.length * lineHeight + footerGap + lineHeight + padBottom;
+    const gradientHeight = Math.min(height, Math.round(totalTextHeight + lineHeight * 1.8));
 
-    ctx.font = `700 ${fontSize}px Inter, system-ui, sans-serif`;
-    ctx.fillStyle = '#ffffff';
+    // Smooth transparent-to-dark bottom gradient so white text stays crisp on any background
+    const gradient = ctx.createLinearGradient(0, height - gradientHeight, 0, height);
+    gradient.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    gradient.addColorStop(0.32, 'rgba(15, 23, 42, 0.38)');
+    gradient.addColorStop(1, 'rgba(15, 23, 42, 0.78)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, height - gradientHeight, width, gradientHeight);
+
+    ctx.save();
+    ctx.font = `600 ${fontSize}px Inter, system-ui, sans-serif`;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
     ctx.textBaseline = 'top';
-    const line1 = `PT ARMSTRONG • DO ${meta.doNumber} • ${timeLabel}`;
-    ctx.fillText(line1, padX, height - barHeight + padY, width - padX * 2);
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 1;
 
-    ctx.font = `500 ${Math.max(11, Math.round(fontSize * 0.9))}px Inter, system-ui, sans-serif`;
-    ctx.fillStyle = '#cbd5e1';
-    const line2 = `${meta.shipmentNo} • ${meta.customerName} • ${gpsLabel}`;
-    ctx.fillText(line2, padX, height - barHeight + padY + lineHeight, width - padX * 2);
+    let cursorY = height - totalTextHeight;
+    const maxTextWidth = width - padX * 2;
+
+    for (const line of textLines) {
+      ctx.fillText(line, padX, cursorY, maxTextWidth);
+      cursorY += lineHeight;
+    }
+
+    cursorY += footerGap;
+    ctx.font = `700 ${fontSize}px Inter, system-ui, sans-serif`;
+    ctx.fillText(footerIdLine, padX, cursorY, maxTextWidth);
+    ctx.restore();
 
     const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(
@@ -130,19 +214,4 @@ export async function processPodPhoto(
   } finally {
     loaded.cleanup();
   }
-}
-
-export function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      if (typeof reader.result === 'string') {
-        resolve(reader.result);
-      } else {
-        reject(new Error('Gagal mengonversi foto ke Data URL.'));
-      }
-    };
-    reader.onerror = () => reject(new Error('Gagal membaca data foto.'));
-    reader.readAsDataURL(blob);
-  });
 }

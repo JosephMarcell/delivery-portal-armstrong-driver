@@ -1,4 +1,4 @@
-export type TripHealthStatus = 'ON_SCHEDULE' | 'DELAYED' | 'COMPLETED';
+export type TripHealthStatus = 'ON_SCHEDULE' | 'DELAYED' | 'COMPLETED' | 'FAILED';
 
 export type StopDisplayStatus =
   | 'DISPATCHED'
@@ -7,6 +7,7 @@ export type StopDisplayStatus =
   | 'IN_TRANSIT'
   | 'UNLOADING'
   | 'COMPLETED'
+  | 'FAILED'
   | 'DELAYED'
   | 'PENDING';
 
@@ -18,6 +19,7 @@ export type StopIssueCategory =
   | 'TRAFFIC'
   | 'QUEUE_UNLOADING'
   | 'CUSTOMER_NOT_READY'
+  | 'MISSED_WINDOW_TIME'
   | 'DOCUMENT_ISSUE'
   | 'VEHICLE_ISSUE'
   | 'OTHER';
@@ -29,6 +31,7 @@ export const STOP_ISSUE_CATEGORIES: ReadonlyArray<{
   { code: 'TRAFFIC', label: 'Macet / Kendala Lalu Lintas' },
   { code: 'QUEUE_UNLOADING', label: 'Antri Bongkar di Customer' },
   { code: 'CUSTOMER_NOT_READY', label: 'Customer Belum Siap / Tutup' },
+  { code: 'MISSED_WINDOW_TIME', label: 'Terlewat Window Time Customer' },
   { code: 'DOCUMENT_ISSUE', label: 'Kendala Dokumen / SJ / PO' },
   { code: 'VEHICLE_ISSUE', label: 'Kendala Kendaraan / Armada' },
   { code: 'OTHER', label: 'Keterangan Lainnya' },
@@ -38,6 +41,7 @@ export const STOP_ISSUE_CATEGORY_LABELS: Record<StopIssueCategory, string> = {
   TRAFFIC: 'Macet / Kendala Lalu Lintas',
   QUEUE_UNLOADING: 'Antri Bongkar di Customer',
   CUSTOMER_NOT_READY: 'Customer Belum Siap / Tutup',
+  MISSED_WINDOW_TIME: 'Terlewat Window Time Customer',
   DOCUMENT_ISSUE: 'Kendala Dokumen / SJ / PO',
   VEHICLE_ISSUE: 'Kendala Kendaraan / Armada',
   OTHER: 'Keterangan Lainnya',
@@ -54,7 +58,9 @@ export type DriverProgressAction =
 export type TripProgressAction =
   | DriverProgressAction
   | 'UPDATE_STOP_DETAILS'
-  | 'UPDATE_RETURN_DETAILS';
+  | 'UPDATE_RETURN_DETAILS'
+  | 'FAIL_STOPS'
+  | 'CONFIRM_MILKRUN_PICKUP';
 
 export interface ProgressStopItemPreview {
   erpItemCode: string;
@@ -71,6 +77,8 @@ export interface ProgressStopRow {
   deliveryNo: string;
   customerName: string;
   doStatus: string;
+  batchNo?: number | null;
+  isMultiBatch?: boolean;
   stopSequence: number;
   etd: string;
   eta: string;
@@ -79,6 +87,8 @@ export interface ProgressStopRow {
   unloadingStartedAt: string | null;
   unloadingCompletedAt: string | null;
   completedAt: string | null;
+  failedAt?: string | null;
+  rescheduledEtd?: string | null;
   lateAsOf: string | null;
   delayMinutes: number;
   earlyMinutes: number;
@@ -118,6 +128,8 @@ export interface ProgressTripRow {
   returnedAt: string | null;
   returnNotes: string | null;
   tripHealth: TripHealthStatus;
+  failedStopsCount?: number;
+  completedStopsCount?: number;
   progressPercent: number;
   activeSegmentIndex: number;
   totalBoxes: number;
@@ -130,6 +142,8 @@ export interface OrderTrackingTimeline {
   deliveryNo: string;
   customerName: string;
   customerAddress?: string | null;
+  batchNo?: number | null;
+  isMultiBatch?: boolean;
   stopSequence: number;
   doStatus: string;
   stopDisplayStatus: StopDisplayStatus;
@@ -140,6 +154,8 @@ export interface OrderTrackingTimeline {
   unloadingStartedAt: string | null;
   unloadingCompletedAt: string | null;
   completedAt: string | null;
+  failedAt?: string | null;
+  rescheduledEtd?: string | null;
   delayMinutes: number;
   earlyMinutes: number;
   waitingMinutes: number | null;
@@ -188,12 +204,8 @@ export interface TripTrackingDetailResponse {
 }
 
 export interface DriverProgressMutationPayload {
-  clientEventId: string;
   action: DriverProgressAction;
   deliveryOrderId?: string | null;
-  occurredAt: string;
-  unloadingStartedAt?: string | null;
-  unloadingCompletedAt?: string | null;
   receivedByName?: string | null;
   issueCategory?: StopIssueCategory | null;
   notes?: string | null;
@@ -206,7 +218,7 @@ export interface DriverMutationResult {
   shipmentId: string;
   action: DriverProgressAction;
   updatedAt: string;
-  trip?: TripTrackingDetailResponse;
+  trip: TripTrackingDetailResponse;
 }
 
 export interface DriverPhotoUploadResult {

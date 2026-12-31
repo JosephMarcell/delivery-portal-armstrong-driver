@@ -5,6 +5,7 @@ import {
   Camera,
   CheckCircle2,
   FileSignature,
+  ImagePlus,
   Loader2,
   MapPin,
   RefreshCw,
@@ -14,9 +15,11 @@ import {
 import type { OrderTrackingTimeline } from '@/lib/delivery-progress/types';
 import { captureCurrentPosition } from '@/lib/geo/geolocation';
 import { processPodPhoto } from '@/lib/media/pod-photo';
+import { PodCameraCapture } from './pod-camera-capture';
 
 interface PodFormProps {
   shipmentNo: string;
+  driverName?: string | null;
   stop: OrderTrackingTimeline;
   submitting: boolean;
   onPreviewPhoto: (url: string, caption: string) => void;
@@ -32,6 +35,7 @@ interface PodFormProps {
 
 export function PodForm({
   shipmentNo,
+  driverName = null,
   stop,
   submitting,
   onPreviewPhoto,
@@ -48,6 +52,8 @@ export function PodForm({
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
   const [photoSizeKb, setPhotoSizeKb] = useState<number | null>(null);
   const [processingPhoto, setProcessingPhoto] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [pickerSheetOpen, setPickerSheetOpen] = useState(false);
 
   const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(
     null,
@@ -100,22 +106,41 @@ export function PodForm({
     };
   }, []);
 
-  const handlePhotoChange = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
+  const processSelectedFile = async (file: File) => {
     setFormError(null);
+    setCameraOpen(false);
     setProcessingPhoto(true);
     try {
       const effectiveCoords = coords ?? (await detectGps());
+      let locationLines: string[] = [];
+
+      if (effectiveCoords) {
+        const geoRes = await fetch(
+          `/api/driver/reverse-geocode?lat=${encodeURIComponent(
+            effectiveCoords.latitude,
+          )}&lng=${encodeURIComponent(effectiveCoords.longitude)}`,
+          { cache: 'no-store' },
+        )
+          .then((r) => r.json())
+          .catch(() => null);
+
+        if (Array.isArray(geoRes?.data?.lines)) {
+          locationLines = geoRes.data.lines.filter(
+            (x: unknown): x is string => typeof x === 'string' && x.trim().length > 0,
+          );
+        }
+      }
+
       const processed = await processPodPhoto(file, {
         shipmentNo,
         doNumber: stop.deliveryNo,
+        batchNo: stop.isMultiBatch ? (stop.batchNo ?? null) : null,
         customerName: stop.customerName,
+        driverName,
         capturedAtIso: new Date().toISOString(),
         latitude: effectiveCoords?.latitude ?? null,
         longitude: effectiveCoords?.longitude ?? null,
+        locationLines,
       });
 
       if (previewUrlRef.current?.startsWith('blob:')) {
@@ -134,6 +159,13 @@ export function PodForm({
     } finally {
       setProcessingPhoto(false);
     }
+  };
+
+  const handlePhotoChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await processSelectedFile(file);
   };
 
   const clearPhoto = () => {
@@ -237,7 +269,7 @@ export function PodForm({
         </div>
       </div>
 
-      {/* 2. Foto Surat Jalan (Real Camera + Watermark) */}
+      {/* 2. Foto Surat Jalan (Live Camera atau Pilih File/Galeri + Watermark) */}
       <div>
         <label className="mb-1.5 block text-xs font-extrabold text-slate-800">
           2. Foto Surat Jalan &amp; Barang <span className="text-rose-600">*</span>
@@ -247,26 +279,30 @@ export function PodForm({
           ref={fileInputRef}
           type="file"
           accept="image/*"
-          capture="environment"
           onChange={handlePhotoChange}
           className="hidden"
         />
 
         {processingPhoto ? (
-          <div className="flex min-h-[120px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-blue-300 bg-blue-50/70 p-4 text-center">
+          <div className="flex min-h-[120px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-blue-300 bg-blue-50/70 p-4 text-center">
             <Loader2 className="h-6 w-6 animate-spin text-blue-700" />
             <p className="text-xs font-bold text-blue-900">
-              Mengompresi &amp; menyematkan watermark waktu/GPS...
+              Menyematkan watermark waktu &amp; GPS...
             </p>
           </div>
+        ) : cameraOpen ? (
+          <PodCameraCapture
+            onCapture={(file) => void processSelectedFile(file)}
+            onClose={() => setCameraOpen(false)}
+          />
         ) : photoPreviewUrl ? (
-          <div className="overflow-hidden rounded-2xl border border-slate-300 bg-slate-950">
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <button
               type="button"
               onClick={() =>
                 onPreviewPhoto(photoPreviewUrl, `POD ${stop.deliveryNo} — ${stop.customerName}`)
               }
-              className="block w-full focus:outline-none"
+              className="block w-full bg-slate-50 focus:outline-none"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -275,24 +311,24 @@ export function PodForm({
                 className="max-h-56 w-full object-cover"
               />
             </button>
-            <div className="flex items-center justify-between gap-2 bg-slate-900 px-3 py-2 text-[11px] text-white">
-              <span className="inline-flex items-center gap-1.5 font-bold text-emerald-400">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Foto Terkompresi ({photoSizeKb} KB)
+            <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-white px-3 py-2.5 text-[11px]">
+              <span className="inline-flex items-center gap-1.5 font-bold text-emerald-700">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                Siap Kirim ({photoSizeKb} KB)
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="font-bold text-sky-300 hover:underline"
+                  onClick={() => setPickerSheetOpen(true)}
+                  className="font-bold text-blue-700 hover:underline"
                 >
-                  Ambil Ulang
+                  Ganti Foto
                 </button>
                 <button
                   type="button"
                   onClick={clearPhoto}
                   aria-label="Hapus foto POD"
-                  className="inline-flex items-center gap-1 font-bold text-rose-300 hover:underline"
+                  className="inline-flex items-center gap-1 font-bold text-rose-600 hover:underline"
                 >
                   <Trash2 className="h-3 w-3" />
                   Hapus
@@ -303,15 +339,62 @@ export function PodForm({
         ) : (
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="flex min-h-[116px] w-full flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-blue-400 bg-blue-50/70 px-4 py-4 text-center text-blue-900 transition hover:bg-blue-100/70"
+            onClick={() => setPickerSheetOpen(true)}
+            className="flex min-h-[112px] w-full flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-blue-300 bg-blue-50/60 px-4 py-4 text-center text-blue-900 transition hover:bg-blue-100/60"
           >
             <Camera className="h-7 w-7 text-blue-700" />
-            <span className="text-xs font-extrabold">Ambil Foto Surat Jalan (Kamera)</span>
+            <span className="text-xs font-extrabold">Tambah Foto Surat Jalan</span>
             <span className="text-[10px] font-medium text-blue-700">
-              Otomatis dikompres &amp; diberi cap waktu WIB + GPS
+              Ambil foto langsung atau pilih dari file / galeri
             </span>
           </button>
+        )}
+
+        {pickerSheetOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-[1px]"
+            role="dialog"
+            aria-modal="true"
+            onClick={() => setPickerSheetOpen(false)}
+          >
+            <div
+              className="w-full max-w-[448px] space-y-2 rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <p className="px-1 pb-1 text-xs font-extrabold text-slate-900">
+                Sumber Foto Surat Jalan
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setPickerSheetOpen(false);
+                  setCameraOpen(true);
+                }}
+                className="flex min-h-[48px] w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 text-left text-xs font-bold text-slate-900 transition hover:bg-slate-50"
+              >
+                <Camera className="h-4 w-4 shrink-0 text-blue-700" />
+                <span>Ambil Foto Langsung (Kamera)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPickerSheetOpen(false);
+                  fileInputRef.current?.click();
+                }}
+                className="flex min-h-[48px] w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 text-left text-xs font-bold text-slate-900 transition hover:bg-slate-50"
+              >
+                <ImagePlus className="h-4 w-4 shrink-0 text-slate-600" />
+                <span>Pilih dari File / Galeri</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPickerSheetOpen(false)}
+                className="mt-1 flex min-h-[44px] w-full items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-600 transition hover:bg-slate-200"
+              >
+                Batal
+              </button>
+            </div>
+          </div>
         )}
       </div>
 
