@@ -14,7 +14,9 @@ import {
   RefreshCw,
   Warehouse,
 } from 'lucide-react';
+import { formatDateTimeWib } from '@/lib/delivery-progress/format';
 import {
+  isStopCompleted,
   isStopResolved,
   pickDefaultActiveStopId,
 } from '@/lib/delivery-progress/stop-state';
@@ -33,9 +35,9 @@ import {
 } from '@/lib/protocol/client';
 import { parseShipmentQrInput } from '@/lib/qr/parse-shipment-code';
 import {
+  clearTokenSession,
   isTokenConfirmed,
   markTokenConfirmed,
-  setLastActiveToken,
 } from '@/lib/session/trip-session';
 import { ActiveStopTab } from './active-stop-tab';
 import { BottomNav, type DriverTripTab } from './bottom-nav';
@@ -59,6 +61,14 @@ interface ToastState {
   kind: ToastKind;
 }
 
+interface CompletedReceipt {
+  shipmentNo: string;
+  plantCode: string;
+  returnedAt: string;
+  completedStops: number;
+  totalStops: number;
+}
+
 export function TripWorkspace({ rawCode }: TripWorkspaceProps) {
   const router = useRouter();
   const parsedQr = useMemo(() => parseShipmentQrInput(rawCode), [rawCode]);
@@ -67,7 +77,9 @@ export function TripWorkspace({ rawCode }: TripWorkspaceProps) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadErrorStatus, setLoadErrorStatus] = useState<number | null>(null);
   const [detail, setDetail] = useState<TripTrackingDetailResponse | null>(null);
+  const [completedReceipt, setCompletedReceipt] = useState<CompletedReceipt | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [activeTab, setActiveTab] = useState<DriverTripTab>('stops');
   const [selectedStopId, setSelectedStopId] = useState<string>('');
@@ -105,6 +117,7 @@ export function TripWorkspace({ rawCode }: TripWorkspaceProps) {
         setLoading(true);
       }
       setLoadError(null);
+      setLoadErrorStatus(null);
 
       try {
         const fresh = await fetchDriverTrip(tripToken);
@@ -117,14 +130,19 @@ export function TripWorkspace({ rawCode }: TripWorkspaceProps) {
           return pickDefaultActiveStopId(fresh.orderTimelines);
         });
       } catch (err) {
+        const status = err instanceof DriverApiError ? err.status : null;
         const message =
           err instanceof DriverApiError || err instanceof Error
             ? err.message
             : 'Gagal memuat data pengiriman.';
+        if (status === 410 || status === 404) {
+          clearTokenSession(tripToken);
+        }
         if (isManualRefresh) {
           showToast(message, 'error');
         } else {
           setLoadError(message);
+          setLoadErrorStatus(status);
         }
       } finally {
         setLoading(false);
@@ -295,10 +313,68 @@ export function TripWorkspace({ rawCode }: TripWorkspaceProps) {
       'return',
     );
     if (updated) {
-      setLastActiveToken(null);
+      clearTokenSession(tripToken);
       setReturnSheetOpen(false);
+      setCompletedReceipt({
+        shipmentNo: updated.trip.shipmentNo,
+        plantCode: updated.trip.plantCode,
+        returnedAt: updated.trip.returnedAt ?? new Date().toISOString(),
+        completedStops: updated.orderTimelines.filter((s) => isStopCompleted(s)).length,
+        totalStops: updated.orderTimelines.length,
+      });
     }
   };
+
+  if (completedReceipt) {
+    return (
+      <main className="flex flex-1 flex-col px-5 py-6 pb-safe pt-safe">
+        <div className="my-auto w-full pb-12">
+          <section className="rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-xs">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+              <CheckCircle2 className="h-8 w-8" />
+            </div>
+            <h1 className="mt-4 text-base font-extrabold text-slate-900">
+              Pengiriman Selesai
+            </h1>
+            <p className="mt-1 font-mono text-xs font-bold text-slate-600">
+              {completedReceipt.shipmentNo} • {completedReceipt.plantCode}
+            </p>
+
+            <div className="mt-4 grid grid-cols-2 gap-2 rounded-2xl bg-slate-50 p-3 text-left text-xs">
+              <div>
+                <span className="block text-[10px] font-semibold uppercase text-slate-400">
+                  Tiba di Gudang
+                </span>
+                <span className="mt-0.5 block font-bold text-slate-800">
+                  {formatDateTimeWib(completedReceipt.returnedAt)}
+                </span>
+              </div>
+              <div>
+                <span className="block text-[10px] font-semibold uppercase text-slate-400">
+                  Tujuan Selesai
+                </span>
+                <span className="mt-0.5 block font-bold text-slate-800">
+                  {completedReceipt.completedStops} / {completedReceipt.totalStops} DO
+                </span>
+              </div>
+            </div>
+
+            <p className="mt-3 text-[11px] text-slate-500">
+              Tiket pengiriman ini sudah ditutup dan tidak dapat diakses lagi.
+            </p>
+
+            <Link
+              href="/"
+              className="mt-5 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-extrabold text-white transition hover:bg-blue-800"
+            >
+              <QrCode className="h-4 w-4" />
+              <span>Kembali ke Halaman Scan QR</span>
+            </Link>
+          </section>
+        </div>
+      </main>
+    );
+  }
 
   if (loading && !detail) {
     return (
@@ -310,32 +386,51 @@ export function TripWorkspace({ rawCode }: TripWorkspaceProps) {
   }
 
   if (!detail) {
+    const isTerminalTokenError = loadErrorStatus === 410 || loadErrorStatus === 404;
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
-          <AlertTriangle className="h-6 w-6" />
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 pb-16 text-center">
+        <div
+          className={`flex h-12 w-12 items-center justify-center rounded-2xl ${
+            loadErrorStatus === 410
+              ? 'bg-emerald-50 text-emerald-600'
+              : 'bg-rose-50 text-rose-600'
+          }`}
+        >
+          {loadErrorStatus === 410 ? (
+            <CheckCircle2 className="h-6 w-6" />
+          ) : (
+            <AlertTriangle className="h-6 w-6" />
+          )}
         </div>
         <div>
-          <h1 className="text-base font-extrabold text-slate-900">Tiket Tidak Dapat Dibuka</h1>
+          <h1 className="text-base font-extrabold text-slate-900">
+            {loadErrorStatus === 410 ? 'Tiket Sudah Tidak Aktif' : 'Tiket Tidak Dapat Dibuka'}
+          </h1>
           <p className="mt-1 text-xs text-slate-600">
             {loadError ?? 'Tiket pengiriman tidak ditemukan atau sudah tidak aktif.'}
           </p>
         </div>
         <div className="flex w-full max-w-xs flex-col gap-2">
-          <button
-            type="button"
-            onClick={() => void fetchTrip(false)}
-            className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-extrabold text-white hover:bg-blue-800"
-          >
-            <RefreshCw className="h-4 w-4" />
-            <span>Coba Lagi</span>
-          </button>
+          {!isTerminalTokenError && (
+            <button
+              type="button"
+              onClick={() => void fetchTrip(false)}
+              className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-extrabold text-white hover:bg-blue-800"
+            >
+              <RefreshCw className="h-4 w-4" />
+              <span>Coba Lagi</span>
+            </button>
+          )}
           <Link
             href="/"
-            className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            className={`flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold ${
+              isTerminalTokenError
+                ? 'bg-blue-700 font-extrabold text-white hover:bg-blue-800'
+                : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
           >
             <QrCode className="h-4 w-4" />
-            <span>Scan QR Lain</span>
+            <span>Kembali ke Halaman Scan QR</span>
           </Link>
         </div>
       </div>

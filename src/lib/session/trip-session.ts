@@ -58,3 +58,17 @@ export function markTokenConfirmed(token: string): void {
     // Ignore storage errors
   }
 }
+
+export function clearTokenSession(token: string): void {
+  if (!hasStorage()) return;
+  const normalized = token.trim().toUpperCase();
+  const next = readConfirmedTokens().filter((x) => x !== normalized);
+  try {
+    window.localStorage.setItem(CONFIRMED_TOKENS_KEY, JSON.stringify(next));
+    if (getLastActiveToken()?.toUpperCase() === normalized) {
+      setLastActiveToken(null);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
