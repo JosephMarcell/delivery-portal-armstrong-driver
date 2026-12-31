@@ -24,6 +24,16 @@ export function ReturnWarehouseSheet({
 
   if (!open) return null;
 
+  const failedCount = trip.stops.filter(
+    (s) => s.displayStatus === 'FAILED' || Boolean(s.failedAt),
+  ).length;
+  const completedCount = trip.stops.filter(
+    (s) =>
+      s.displayStatus !== 'FAILED' &&
+      !s.failedAt &&
+      (s.completedAt !== null || s.displayStatus === 'COMPLETED'),
+  ).length;
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -74,8 +84,17 @@ export function ReturnWarehouseSheet({
 
         <form onSubmit={handleSubmit} className="mt-3.5 space-y-3.5">
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
-            Seluruh {trip.stops.length} drop point sudah selesai. Pastikan dokumen Surat Jalan
-            serah terima siap diserahkan ke admin gudang {trip.plantCode}.
+            {failedCount > 0 ? (
+              <>
+                {completedCount} tujuan selesai, {failedCount} gagal/reschedule. Pastikan dokumen
+                Surat Jalan &amp; barang kembali siap diserahkan ke admin gudang {trip.plantCode}.
+              </>
+            ) : (
+              <>
+                Seluruh {trip.stops.length} tujuan sudah selesai. Pastikan dokumen Surat Jalan serah
+                terima siap diserahkan ke admin gudang {trip.plantCode}.
+              </>
+            )}
           </div>
 
           <div>

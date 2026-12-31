@@ -191,7 +191,7 @@ export function StopsListTab({
             <div className="mt-2.5 grid grid-cols-3 gap-1.5 rounded-xl bg-slate-50 p-2 text-[11px]">
               <div>
                 <span className="block text-[9px] font-semibold uppercase text-slate-400">
-                  {stop.arrivedAt ? 'Tiba' : 'ETA'}
+                  {stop.arrivedAt ? 'Tiba' : stop.estimatedEta ? 'Est. ETA' : 'ETA'}
                 </span>
                 <span className="font-bold text-slate-800">
                   {formatShortDateTimeWib(stop.arrivedAt ?? stop.estimatedEta ?? stop.eta)}
@@ -207,7 +207,9 @@ export function StopsListTab({
                   )}
                 </span>
                 <span className="font-bold text-slate-800">
-                  {stop.customerWindowTime1 ?? 'Fleksibel'}
+                  {[stop.customerWindowTime1, stop.customerWindowTime2]
+                    .filter((w): w is string => Boolean(w?.trim()))
+                    .join(' · ') || 'Fleksibel'}
                 </span>
               </div>
               <div>

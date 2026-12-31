@@ -95,6 +95,7 @@ export function TripWorkspace({ rawCode }: TripWorkspaceProps) {
 
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const lastFetchAtRef = useRef<number>(0);
 
   const showToast = useCallback((message: string, kind: ToastKind = 'success') => {
     setToast({ message, kind });
@@ -116,6 +117,7 @@ export function TripWorkspace({ rawCode }: TripWorkspaceProps) {
       } else {
         setLoading(true);
       }
+      lastFetchAtRef.current = Date.now();
       setLoadError(null);
       setLoadErrorStatus(null);
 
@@ -137,8 +139,10 @@ export function TripWorkspace({ rawCode }: TripWorkspaceProps) {
             : 'Gagal memuat data pengiriman.';
         if (status === 410 || status === 404) {
           clearTokenSession(tripToken);
-        }
-        if (isManualRefresh) {
+          setDetail(null);
+          setLoadError(message);
+          setLoadErrorStatus(status);
+        } else if (isManualRefresh) {
           showToast(message, 'error');
         } else {
           setLoadError(message);
@@ -164,6 +168,21 @@ export function TripWorkspace({ rawCode }: TripWorkspaceProps) {
     };
   }, [fetchTrip]);
 
+  useEffect(() => {
+    if (!detail || completedReceipt) return;
+    const syncOnReturn = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastFetchAtRef.current < 5000) return;
+      void fetchTrip(true);
+    };
+    window.addEventListener('focus', syncOnReturn);
+    document.addEventListener('visibilitychange', syncOnReturn);
+    return () => {
+      window.removeEventListener('focus', syncOnReturn);
+      document.removeEventListener('visibilitychange', syncOnReturn);
+    };
+  }, [completedReceipt, detail, fetchTrip]);
+
   const handleConfirmTrip = () => {
     markTokenConfirmed(tripToken);
     setConfirmed(true);
@@ -182,11 +201,15 @@ export function TripWorkspace({ rawCode }: TripWorkspaceProps) {
       showToast(successMessage, toastKind);
       return res.trip;
     } catch (err) {
+      const status = err instanceof DriverApiError ? err.status : null;
       const msg =
         err instanceof DriverApiError || err instanceof Error
           ? err.message
           : 'Gagal mengirim update. Periksa koneksi lalu coba lagi.';
       showToast(msg, 'error');
+      if (status === 400 || status === 409 || status === 410) {
+        void fetchTrip(true);
+      }
       return null;
     } finally {
       setSubmitting(false);
