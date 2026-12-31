@@ -1,7 +1,10 @@
 'use client';
 
 import { Boxes, CheckCircle2, MapPin, QrCode, Truck, User, Warehouse } from 'lucide-react';
-import { formatTimeWib } from '@/lib/delivery-progress/format';
+import {
+  formatShortDateTimeWib,
+  formatTripScheduleDateLabel,
+} from '@/lib/delivery-progress/format';
 import { isStopCompleted, isStopFailed } from '@/lib/delivery-progress/stop-state';
 import type { TripTrackingDetailResponse } from '@/lib/delivery-progress/types';
 
@@ -17,6 +20,7 @@ export function TripConfirmationGate({
   onScanAnother,
 }: TripConfirmationGateProps) {
   const { trip, orderTimelines } = detail;
+  const scheduleDateLabel = formatTripScheduleDateLabel(orderTimelines, trip.departureAt);
 
   return (
     <div className="flex flex-1 flex-col">
@@ -28,7 +32,7 @@ export function TripConfirmationGate({
           {trip.shipmentNo}
         </h1>
         <p className="mt-0.5 text-xs text-slate-500">
-          PT Armstrong Industri Indonesia • Plant {trip.plantCode}
+          PT Armstrong Industri Indonesia • Plant {trip.plantCode} • Jadwal {scheduleDateLabel}
         </p>
       </header>
 
@@ -62,7 +66,7 @@ export function TripConfirmationGate({
                 <Warehouse className="h-3 w-3" /> Berangkat
               </span>
               <p className="mt-0.5 font-bold text-slate-900">
-                {formatTimeWib(trip.departureAt)}
+                {formatShortDateTimeWib(trip.departureAt)} WIB
               </p>
             </div>
           </div>
@@ -106,7 +110,7 @@ export function TripConfirmationGate({
                       </span>
                       {stop.isMultiBatch && stop.batchNo ? ` • Batch #${stop.batchNo}` : ''}
                       {' • ETA '}
-                      {formatTimeWib(stop.eta)}
+                      {formatShortDateTimeWib(stop.eta)}
                     </p>
                   </div>
                   {done && (

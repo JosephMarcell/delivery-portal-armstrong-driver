@@ -23,6 +23,7 @@ import {
   formatDateTimeWib,
   formatDurationMinutes,
   formatElapsedHms,
+  formatShortDateTimeWib,
   formatTimeWib,
 } from '@/lib/delivery-progress/format';
 import {
@@ -284,8 +285,10 @@ export function ActiveStopTab({
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
           <span className="font-mono font-bold text-slate-800">{selectedStop.deliveryNo}</span>
           <span>
-            ETA {formatTimeWib(selectedStop.eta)}
-            {selectedStop.arrivedAt ? ` • Tiba ${formatTimeWib(selectedStop.arrivedAt)}` : ''}
+            ETA {formatShortDateTimeWib(selectedStop.eta)}
+            {selectedStop.arrivedAt
+              ? ` • Tiba ${formatShortDateTimeWib(selectedStop.arrivedAt)}`
+              : ''}
           </span>
         </div>
 

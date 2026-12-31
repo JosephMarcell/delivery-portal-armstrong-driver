@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { QrCode, RefreshCw, Truck, User } from 'lucide-react';
+import { formatTripScheduleDateLabel } from '@/lib/delivery-progress/format';
 import type { ProgressTripRow } from '@/lib/delivery-progress/types';
 
 interface TripHeaderProps {
@@ -15,6 +16,7 @@ export function TripHeader({ trip, refreshing, onRefresh }: TripHeaderProps) {
   const isCompleted = trip.tripHealth === 'COMPLETED';
   const isFailed = trip.tripHealth === 'FAILED';
   const progressPercent = Math.max(0, Math.min(100, Math.round(trip.progressPercent)));
+  const scheduleDateLabel = formatTripScheduleDateLabel(trip.stops, trip.departureAt);
 
   const fleetLabel = [trip.assignedFleetType, trip.vehicleNo ? `(${trip.vehicleNo})` : '']
     .filter(Boolean)
@@ -43,7 +45,7 @@ export function TripHeader({ trip, refreshing, onRefresh }: TripHeaderProps) {
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            PT Armstrong • {trip.plantCode}
+            PT Armstrong • {trip.plantCode} • {scheduleDateLabel}
           </span>
           <h1 className="truncate font-mono text-sm font-extrabold text-slate-900">
             {trip.shipmentNo}

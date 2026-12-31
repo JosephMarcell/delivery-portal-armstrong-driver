@@ -1,7 +1,7 @@
 'use client';
 
 import { CheckCircle2, Clock, RefreshCw, Smartphone } from 'lucide-react';
-import { formatTimeWib } from '@/lib/delivery-progress/format';
+import { formatShortDateTimeWib } from '@/lib/delivery-progress/format';
 import {
   STOP_ISSUE_CATEGORY_LABELS,
   type TripActivityEvent,
@@ -117,7 +117,7 @@ export function HistorySyncTab({ events, refreshing, onRefresh }: HistorySyncTab
                     )}
                   </div>
                   <span className="font-mono text-[10px] font-semibold text-slate-500">
-                    {formatTimeWib(ev.occurredAt ?? ev.recordedAt)}
+                    {formatShortDateTimeWib(ev.occurredAt ?? ev.recordedAt)}
                   </span>
                 </div>
 

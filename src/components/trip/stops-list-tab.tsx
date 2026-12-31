@@ -12,7 +12,7 @@ import {
   Warehouse,
   XCircle,
 } from 'lucide-react';
-import { formatTimeWib } from '@/lib/delivery-progress/format';
+import { formatShortDateTimeWib, formatTimeWib } from '@/lib/delivery-progress/format';
 import {
   allStopsResolved,
   getBlockingPreviousStop,
@@ -121,7 +121,7 @@ export function StopsListTab({
           </div>
           <div className="min-w-0">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              Berangkat • {formatTimeWib(trip.departureAt)}
+              Berangkat • {formatShortDateTimeWib(trip.departureAt)} WIB
             </span>
             <h2 className="truncate text-xs font-extrabold text-slate-900">
               {trip.plantCode} — Gudang Armstrong
@@ -194,7 +194,7 @@ export function StopsListTab({
                   {stop.arrivedAt ? 'Tiba' : 'ETA'}
                 </span>
                 <span className="font-bold text-slate-800">
-                  {formatTimeWib(stop.arrivedAt ?? stop.estimatedEta ?? stop.eta)}
+                  {formatShortDateTimeWib(stop.arrivedAt ?? stop.estimatedEta ?? stop.eta)}
                 </span>
               </div>
               <div>
@@ -319,8 +319,8 @@ export function StopsListTab({
 
           <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">
             {trip.returnedAt
-              ? formatTimeWib(trip.returnedAt)
-              : `Est ${formatTimeWib(trip.estimatedReturnAt)}`}
+              ? formatShortDateTimeWib(trip.returnedAt)
+              : `Est ${formatShortDateTimeWib(trip.estimatedReturnAt)}`}
           </span>
         </div>
 
